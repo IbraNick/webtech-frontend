@@ -11,8 +11,8 @@ const error = ref<string | null>(null)
 onMounted(async () => {
   try {
     notes.value = await fetchNotes()
-  } catch {
-    error.value = 'Failed for unknown reason'
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Unknown error'
   } finally {
     loading.value = false
   }

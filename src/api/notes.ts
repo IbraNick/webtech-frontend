@@ -6,7 +6,7 @@ export async function fetchNotes(): Promise<Note[]> {
   const response = await fetch(`${API_URL}/api/notes`)
 
   if (!response.ok) {
-    throw new Error('Failed for unknown reason')
+    throw new Error('Server answered with status ${response.status}')
   }
 
   return response.json() as Promise<Note[]>
