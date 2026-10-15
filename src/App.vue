@@ -1,10 +1,29 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue'
 import NoteList from './components/NoteList.vue'
-import { sampleNotes } from './data/notes'
+import { fetchNotes } from './api/notes'
+import type { Note } from './types'
+
+const notes = ref<Note[]>([])
+const loading = ref(true)
+const error = ref<string | null>(null)
+
+onMounted(async () => {
+  try {
+    notes.value = await fetchNotes()
+  } catch {
+    error.value = 'Failed for unknown reason'
+  } finally {
+    loading.value = false
+  }
+})
 </script>
 
 <template>
   <h1>EchoMind</h1>
   <p>Sprachnotizen – lokal transkribiert, einfach verwaltet.</p>
-  <NoteList :notes="sampleNotes" />
+
+  <p v-if="loading">Loading notes...</p>
+  <p v-else-if="error">{{ error }}</p>
+  <NoteList v-else :notes="notes" />
 </template>
