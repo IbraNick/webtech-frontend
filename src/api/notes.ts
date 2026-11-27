@@ -12,6 +12,8 @@ export async function fetchNotes(): Promise<Note[]> {
   return response.json() as Promise<Note[]>
 }
 
+
+
 export async function createNote(title: string, transcript: string): Promise<Note> {
   const response = await fetch(`${API_URL}/api/notes`, {
     method: 'POST',
