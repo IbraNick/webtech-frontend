@@ -6,8 +6,27 @@ export async function fetchNotes(): Promise<Note[]> {
   const response = await fetch(`${API_URL}/api/notes`)
 
   if (!response.ok) {
-    throw new Error('Server answered with status ${response.status}')
+    throw new Error(`Server answered with status ${response.status}`)
   }
 
   return response.json() as Promise<Note[]>
+}
+
+export async function createNote(title: string, transcript: string): Promise<Note> {
+  const response = await fetch(`${API_URL}/api/notes`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      title: title,
+      transcript: transcript,
+    }),
+  })
+
+  if (!response.ok) {
+    throw new Error(`Server answered with status ${response.status}`)
+  }
+
+  return response.json() as Promise<Note>
 }
