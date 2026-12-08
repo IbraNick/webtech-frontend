@@ -32,3 +32,13 @@ export async function createNote(title: string, transcript: string): Promise<Not
 
   return response.json() as Promise<Note>
 }
+
+export async function deleteNote(id: number): Promise<void> {
+  const response = await fetch(`${API_URL}/api/notes/${id}`, {
+    method: 'DELETE',
+  })
+
+  if (!response.ok) {
+    throw new Error(`Löschen fehlgeschlagen (Status ${response.status}).`)
+  }
+}
