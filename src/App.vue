@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watchEffect } from 'vue'
 import NoteList from './components/NoteList.vue'
-import { fetchNotes } from './api/notes'
-import { createNote } from './api/notes'
+import { createNote, fetchNotes } from './api/notes'
 import type { Note } from './types'
 
 const notes = ref<Note[]>([])
@@ -10,6 +9,24 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const title = ref('')
 const transcript = ref('')
+
+const savedTheme = localStorage.getItem('theme')
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches
+  ? 'dark'
+  : 'light'
+
+const theme = ref(
+  savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : systemTheme
+)
+
+watchEffect(() => {
+  document.documentElement.dataset.theme = theme.value
+})
+
+function toggleTheme() {
+  theme.value = theme.value === 'light' ? 'dark' : 'light'
+  localStorage.setItem('theme', theme.value)
+}
 
 onMounted(async () => {
   try {
@@ -25,40 +42,33 @@ async function handleCreateNote() {
   try {
     error.value = null
 
-    const newNote = await createNote(
-      title.value,
-      transcript.value
-    )
-
-    // Neue Note zur Liste hinzufügen
+    const newNote = await createNote(title.value, transcript.value)
     notes.value.push(newNote)
 
-    // Eingabefelder leeren
     title.value = ''
     transcript.value = ''
-
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Unknown error'
   }
 }
-
 </script>
 
 <template>
+  <button
+    type="button"
+    class="theme-toggle"
+    :aria-label="theme === 'light' ? 'Dunkelmodus aktivieren' : 'Hellmodus aktivieren'"
+    @click="toggleTheme"
+  >
+    <span aria-hidden="true">{{ theme === 'light' ? '☾' : '☀' }}</span>
+  </button>
+
   <h1>EchoMind</h1>
   <p>Sprachnotizen – lokal transkribiert, einfach verwaltet.</p>
 
-  <input
-    v-model="title"
-    placeholder="Titel eingeben"
-  />
-    <input
-    v-model="transcript"
-    placeholder="Transkript"
-  />
-  <button @click="handleCreateNote()">
-    Hinzufügen
-  </button>
+  <input v-model="title" placeholder="Titel eingeben" />
+  <input v-model="transcript" placeholder="Transkript" />
+  <button @click="handleCreateNote()">Hinzufügen</button>
 
   <p v-if="loading">Loading notes...</p>
   <p v-else-if="error">{{ error }}</p>
