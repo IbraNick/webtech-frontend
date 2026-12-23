@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watchEffect } from 'vue'
+import { computed, onMounted, ref, watch, watchEffect } from 'vue'
 import NoteList from './components/NoteList.vue'
 import TagPanel from './components/TagPanel.vue'
 import type { Note, Tag } from './types'
@@ -12,6 +12,7 @@ import {
 } from './api/notes'
 import { createTag, fetchTags } from './api/tags'
 import { matchesSearch } from './search'
+import { isSortKey, sortNotes, sortOptions, type SortKey } from './sort'
 
 const notes = ref<Note[]>([])
 const loading = ref(true)
@@ -23,6 +24,8 @@ const deleteError = ref('')
 const favoriteError = ref('')
 const showOnlyFavorites = ref(false)
 const searchQuery = ref('')
+const savedSort = localStorage.getItem('sort')
+const sortKey = ref<SortKey>(isSortKey(savedSort) ? savedSort : 'newest')
 const tags = ref<Tag[]>([])
 const showTagPanel = ref(false)
 const activeTagId = ref<number | null>(null)
@@ -36,14 +39,19 @@ const activeTag = computed(() =>
   tags.value.find((tag) => tag.id === activeTagId.value),
 )
 const visibleNotes = computed(() =>
-  notes.value.filter(
-    (note) =>
-      (!showOnlyFavorites.value || note.favorite) &&
-      (activeTagId.value === null ||
-        note.tags.some((tag) => tag.id === activeTagId.value)) &&
-      matchesSearch(note, searchQuery.value),
+  sortNotes(
+    notes.value.filter(
+      (note) =>
+        (!showOnlyFavorites.value || note.favorite) &&
+        (activeTagId.value === null ||
+          note.tags.some((tag) => tag.id === activeTagId.value)) &&
+        matchesSearch(note, searchQuery.value),
+    ),
+    sortKey.value,
   ),
 )
+
+watch(sortKey, (key) => localStorage.setItem('sort', key))
 
 const savedTheme = localStorage.getItem('theme')
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -107,14 +115,18 @@ async function handleDeleteNote(id: number) {
   }
 }
 
+function replaceNote(updated: Note) {
+  notes.value = notes.value.map((existing) =>
+    existing.id === updated.id ? updated : existing,
+  )
+}
+
 async function handleToggleFavorite(note: Note) {
   favoriteError.value = ''
 
   try {
     const updated = await setFavorite(note.id, !note.favorite)
-    notes.value = notes.value.map((existing) =>
-      existing.id === updated.id ? updated : existing,
-    )
+    replaceNote(updated)
   } catch {
     favoriteError.value =
       'Der Favorit konnte nicht gespeichert werden. Versuche es erneut.'
@@ -168,9 +180,7 @@ async function handleToggleNoteTag(note: Note, tagId: number) {
 
   try {
     const updated = await setNoteTags(note.id, newIds)
-    notes.value = notes.value.map((existing) =>
-      existing.id === updated.id ? updated : existing,
-    )
+    replaceNote(updated)
   } catch {
     tagError.value =
       'Die Tags der Notiz konnten nicht gespeichert werden. Versuche es erneut.'
@@ -243,13 +253,24 @@ async function handleCreateNoteTag(note: Note, name: string, color: string) {
     @updated="handleTagUpdated"
     @deleted="handleTagDeleted"
   />
-  <input
-    v-model="searchQuery"
-    type="search"
-    class="note-search"
-    placeholder="Notizen durchsuchen"
-    aria-label="Notizen in Überschrift und Text durchsuchen"
-  />
+  <div class="note-tools">
+    <input
+      v-model="searchQuery"
+      type="search"
+      class="note-search"
+      placeholder="Notizen durchsuchen"
+      aria-label="Notizen in Überschrift und Text durchsuchen"
+    />
+    <select v-model="sortKey" class="note-sort" aria-label="Notizen sortieren">
+      <option
+        v-for="option in sortOptions"
+        :key="option.key"
+        :value="option.key"
+      >
+        {{ option.label }}
+      </option>
+    </select>
+  </div>
   <p v-if="activeTag" class="active-filter">
     Gefiltert nach
     <button
@@ -282,6 +303,7 @@ async function handleCreateNoteTag(note: Note, name: string, color: string) {
     @toggle-favorite="handleToggleFavorite"
     @toggle-tag="handleToggleNoteTag"
     @create-tag="handleCreateNoteTag"
+    @edited="replaceNote"
   />
   <p v-if="deleteError" role="alert">{{ deleteError }}</p>
   <p v-if="favoriteError" role="alert">{{ favoriteError }}</p>

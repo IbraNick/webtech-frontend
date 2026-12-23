@@ -73,3 +73,23 @@ export async function setNoteTags(id: number, tagIds: number[]): Promise<Note> {
 
   return response.json() as Promise<Note>
 }
+
+export async function updateNote(
+  id: number,
+  title: string,
+  transcript: string,
+): Promise<Note> {
+  const response = await fetch(`${API_URL}/api/notes/${id}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ title, transcript }),
+  })
+
+  if (!response.ok) {
+    throw new Error(`Bearbeiten fehlgeschlagen (Status ${response.status}).`)
+  }
+
+  return response.json() as Promise<Note>
+}

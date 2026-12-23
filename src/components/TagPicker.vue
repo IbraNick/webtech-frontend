@@ -178,12 +178,6 @@ onBeforeUnmount(() =>
 </template>
 
 <style scoped>
-.tag-picker {
-  position: absolute;
-  top: 8px;
-  right: 96px;
-}
-
 .hashtag-button {
   display: grid;
   place-items: center;
@@ -208,7 +202,7 @@ onBeforeUnmount(() =>
   position: absolute;
   z-index: 10;
   top: 48px;
-  right: -88px;
+  right: 0;
   box-sizing: border-box;
   width: 260px;
   padding: 8px;
@@ -292,5 +286,11 @@ onBeforeUnmount(() =>
   border-radius: 6px;
   background: var(--bg);
   cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .hashtag-button {
+    width: 36px;
+  }
 }
 </style>

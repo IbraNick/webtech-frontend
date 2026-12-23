@@ -5,6 +5,7 @@ const note = {
   title: 'Vorlesung WebTech',
   transcript: 'Heute ging es um Schnittstellen (REST) und Übungen.',
   createdAt: '2026-10-10T10:00:00Z',
+  updatedAt: null,
   favorite: false,
   tags: [],
 }

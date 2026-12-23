@@ -5,6 +5,7 @@ import {
   fetchNotes,
   setFavorite,
   setNoteTags,
+  updateNote,
 } from './api/notes'
 import { createTag, fetchTags } from './api/tags'
 
@@ -14,6 +15,7 @@ jest.mock('./api/notes', () => ({
   fetchNotes: jest.fn(),
   setFavorite: jest.fn(),
   setNoteTags: jest.fn(),
+  updateNote: jest.fn(),
 }))
 
 jest.mock('./api/tags', () => ({
@@ -27,6 +29,7 @@ const deleteNoteMock = jest.mocked(deleteNote)
 const fetchNotesMock = jest.mocked(fetchNotes)
 const setFavoriteMock = jest.mocked(setFavorite)
 const setNoteTagsMock = jest.mocked(setNoteTags)
+const updateNoteMock = jest.mocked(updateNote)
 const createTagMock = jest.mocked(createTag)
 const fetchTagsMock = jest.mocked(fetchTags)
 
@@ -38,6 +41,7 @@ enableAutoUnmount(afterEach)
 beforeEach(() => {
   jest.resetAllMocks()
   localStorage.clear()
+  localStorage.setItem('sort', 'oldest')
   document.documentElement.removeAttribute('data-theme')
 
   Object.defineProperty(window, 'matchMedia', {
@@ -52,6 +56,7 @@ beforeEach(() => {
       title: 'Erste Testnotiz',
       transcript: 'Text 1',
       createdAt: '2026-10-10T10:00:00Z',
+      updatedAt: null,
       favorite: false,
       tags: [uni],
     },
@@ -60,6 +65,7 @@ beforeEach(() => {
       title: 'Zweite Testnotiz',
       transcript: 'Text 2',
       createdAt: '2026-10-10T11:00:00Z',
+      updatedAt: null,
       favorite: true,
       tags: [],
     },
@@ -126,6 +132,7 @@ test('markiert eine Notiz über den Stern als Favorit', async () => {
     title: 'Erste Testnotiz',
     transcript: 'Text 1',
     createdAt: '2026-10-10T10:00:00Z',
+    updatedAt: null,
     favorite: true,
     tags: [uni],
   })
@@ -199,6 +206,7 @@ test('gibt einer Notiz einen weiteren Tag', async () => {
     title: 'Erste Testnotiz',
     transcript: 'Text 1',
     createdAt: '2026-10-10T10:00:00Z',
+    updatedAt: null,
     favorite: false,
     tags: [arbeit, uni],
   })
@@ -232,6 +240,7 @@ test('legt einen neuen Tag direkt an der Notiz an und weist ihn zu', async () =>
     title: 'Erste Testnotiz',
     transcript: 'Text 1',
     createdAt: '2026-10-10T10:00:00Z',
+    updatedAt: null,
     favorite: false,
     tags: [privat, uni],
   })
@@ -288,4 +297,51 @@ test('verbindet die Suche mit dem Favoriten-Filter und meldet leere Ergebnisse',
 
   expect(wrapper.findAll('.note-card')).toHaveLength(0)
   expect(wrapper.text()).toContain('Keine passenden Notizen gefunden')
+})
+
+function titles(wrapper: ReturnType<typeof mount>) {
+  return wrapper.findAll('.note-card h3').map((title) => title.text())
+}
+
+test('zeigt ohne gespeicherte Auswahl die neuesten Notizen zuerst', async () => {
+  localStorage.removeItem('sort')
+  const wrapper = mount(App)
+  await flushPromises()
+
+  expect(titles(wrapper)).toEqual(['Zweite Testnotiz', 'Erste Testnotiz'])
+})
+
+test('sortiert über die Auswahl und merkt sie sich', async () => {
+  const wrapper = mount(App)
+  await flushPromises()
+
+  await wrapper.get('.note-sort').setValue('title-desc')
+
+  expect(titles(wrapper)).toEqual(['Zweite Testnotiz', 'Erste Testnotiz'])
+  expect(localStorage.getItem('sort')).toBe('title-desc')
+})
+
+test('bearbeitet eine Notiz über den Stift', async () => {
+  updateNoteMock.mockResolvedValue({
+    id: 1,
+    title: 'Geändert',
+    transcript: 'Neuer Text',
+    createdAt: '2026-10-10T10:00:00Z',
+    updatedAt: '2026-10-11T10:00:00Z',
+    favorite: false,
+    tags: [uni],
+  })
+  const wrapper = mount(App)
+  await flushPromises()
+
+  await wrapper.get('.edit-button').trigger('click')
+  await wrapper.get('.edit-title').setValue('Geändert')
+  await wrapper.get('.edit-text').setValue('Neuer Text')
+  await wrapper.get('.note-editor').trigger('submit')
+  await flushPromises()
+
+  expect(updateNoteMock).toHaveBeenCalledWith(1, 'Geändert', 'Neuer Text')
+  expect(wrapper.find('.note-editor').exists()).toBe(false)
+  expect(titles(wrapper)).toEqual(['Geändert', 'Zweite Testnotiz'])
+  expect(wrapper.text()).toContain('bearbeitet am 11.10.2026')
 })

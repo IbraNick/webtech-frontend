@@ -2,12 +2,15 @@ import { mount } from '@vue/test-utils'
 import NoteList from './NoteList.vue'
 import type { Note } from '../types'
 
+jest.mock('../api/notes', () => ({ updateNote: jest.fn() }))
+
 const testNotes: Note[] = [
   {
     id: 1,
     title: 'Erste Testnotiz',
     transcript: 'Kurzer Text.',
     createdAt: '2026-10-10T10:00:00Z',
+    updatedAt: null,
     favorite: false,
     tags: [],
   },
@@ -16,6 +19,7 @@ const testNotes: Note[] = [
     title: 'Zweite Testnotiz',
     transcript: 'Noch ein Text.',
     createdAt: '2026-10-11T11:00:00Z',
+    updatedAt: null,
     favorite: false,
     tags: [],
   },
@@ -24,6 +28,7 @@ const testNotes: Note[] = [
     title: 'Dritte Testnotiz',
     transcript: 'Und ein dritter Text.',
     createdAt: '2026-10-12T12:00:00Z',
+    updatedAt: null,
     favorite: false,
     tags: [],
   },
@@ -66,6 +71,7 @@ test('truncates transcripts longer than 120 characters', () => {
     title: 'Lange Notiz',
     transcript: 'A'.repeat(150),
     createdAt: '2026-10-10T10:00:00Z',
+    updatedAt: null,
     favorite: false,
     tags: [],
   }

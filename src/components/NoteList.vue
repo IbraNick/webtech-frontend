@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+import NoteEditor from './NoteEditor.vue'
 import TagPicker from './TagPicker.vue'
 import { highlight, previewText } from '../search'
 import type { Note, Tag } from '../types'
@@ -16,7 +18,19 @@ const emit = defineEmits<{
   'toggle-favorite': [note: Note]
   'toggle-tag': [note: Note, tagId: number]
   'create-tag': [note: Note, name: string, color: string]
+  edited: [note: Note]
 }>()
+
+const editingIds = ref<number[]>([])
+
+function stopEditing(id: number) {
+  editingIds.value = editingIds.value.filter((editingId) => editingId !== id)
+}
+
+function handleSaved(note: Note) {
+  stopEditing(note.id)
+  emit('edited', note)
+}
 
 function formatDate(isoDate: string): string {
   return new Date(isoDate).toLocaleDateString('de-DE', {
@@ -35,7 +49,14 @@ function formatDate(isoDate: string): string {
       class="note-row"
       :class="{ deleting: props.deletingIds.includes(note.id) }"
     >
-      <div class="note-card">
+      <div v-if="editingIds.includes(note.id)" class="note-card">
+        <NoteEditor
+          :note="note"
+          @saved="handleSaved"
+          @cancel="stopEditing(note.id)"
+        />
+      </div>
+      <div v-else class="note-card">
         <h3>
           <template
             v-for="(part, index) in highlight(note.title, props.searchQuery)"
@@ -46,6 +67,9 @@ function formatDate(isoDate: string): string {
           </template>
         </h3>
         <time :datetime="note.createdAt">{{ formatDate(note.createdAt) }}</time>
+        <span v-if="note.updatedAt" class="edited-at">
+          · bearbeitet am {{ formatDate(note.updatedAt) }}
+        </span>
         <div class="note-body">
           <p>
             <template
@@ -71,38 +95,53 @@ function formatDate(isoDate: string): string {
           </div>
         </div>
 
-        <TagPicker
-          :note-title="note.title"
-          :tags="props.tags"
-          :selected-ids="note.tags.map((tag) => tag.id)"
-          :saving="props.savingTagsIds.includes(note.id)"
-          @toggle="emit('toggle-tag', note, $event)"
-          @create="(name, color) => emit('create-tag', note, name, color)"
-        />
+        <div class="note-actions">
+          <button
+            type="button"
+            class="edit-button"
+            :aria-label="`Notiz „${note.title}“ bearbeiten`"
+            @click="editingIds.push(note.id)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.8z M14.5 6l3 3"
+              />
+            </svg>
+          </button>
 
-        <button
-          type="button"
-          class="favorite-button"
-          :aria-label="`Notiz „${note.title}“ als Favorit markieren`"
-          :aria-pressed="note.favorite"
-          @click="emit('toggle-favorite', note)"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"
-            />
-          </svg>
-        </button>
+          <TagPicker
+            :note-title="note.title"
+            :tags="props.tags"
+            :selected-ids="note.tags.map((tag) => tag.id)"
+            :saving="props.savingTagsIds.includes(note.id)"
+            @toggle="emit('toggle-tag', note, $event)"
+            @create="(name, color) => emit('create-tag', note, name, color)"
+          />
 
-        <button
-          type="button"
-          class="delete-button"
-          :aria-label="`Notiz „${note.title}“ löschen`"
-          :disabled="props.deletingIds.includes(note.id)"
-          @click="emit('delete-note', note.id)"
-        >
-          <span class="trash-icon" aria-hidden="true"></span>
-        </button>
+          <button
+            type="button"
+            class="favorite-button"
+            :aria-label="`Notiz „${note.title}“ als Favorit markieren`"
+            :aria-pressed="note.favorite"
+            @click="emit('toggle-favorite', note)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"
+              />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="delete-button"
+            :aria-label="`Notiz „${note.title}“ löschen`"
+            :disabled="props.deletingIds.includes(note.id)"
+            @click="emit('delete-note', note.id)"
+          >
+            <span class="trash-icon" aria-hidden="true"></span>
+          </button>
+        </div>
       </div>
     </li>
   </TransitionGroup>
@@ -128,13 +167,14 @@ function formatDate(isoDate: string): string {
 
 .note-card h3 {
   margin: 0;
-  /* Platz für Hashtag, Stern und Papierkorb */
-  padding-right: 132px;
+  /* Platz für die vier Knöpfe rechts oben */
+  padding-right: 168px;
   overflow-wrap: anywhere;
   color: var(--text-h);
 }
 
-.note-card time {
+.note-card time,
+.edited-at {
   font-size: 0.85em;
   color: var(--text);
 }
@@ -176,10 +216,16 @@ function formatDate(isoDate: string): string {
   margin-left: auto;
 }
 
-.favorite-button {
+.note-actions {
   position: absolute;
   top: 8px;
-  right: 52px;
+  right: 8px;
+  display: flex;
+}
+
+.edit-button,
+.favorite-button,
+.delete-button {
   display: grid;
   place-items: center;
   width: 44px;
@@ -191,6 +237,7 @@ function formatDate(isoDate: string): string {
   cursor: pointer;
 }
 
+.edit-button svg,
 .favorite-button svg {
   width: 22px;
   height: 22px;
@@ -201,6 +248,8 @@ function formatDate(isoDate: string): string {
   transition: fill 150ms ease;
 }
 
+.edit-button:hover,
+.edit-button:focus-visible,
 .favorite-button:hover,
 .favorite-button:focus-visible,
 .favorite-button[aria-pressed='true'] {
@@ -209,21 +258,6 @@ function formatDate(isoDate: string): string {
 
 .favorite-button[aria-pressed='true'] svg {
   fill: #fbbf24;
-}
-
-.delete-button {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
 }
 
 .delete-button:hover,
@@ -285,6 +319,18 @@ function formatDate(isoDate: string): string {
 
 .deleting.note-leave-to .note-card {
   transform: translateX(100%);
+}
+
+@media (max-width: 480px) {
+  .edit-button,
+  .favorite-button,
+  .delete-button {
+    width: 36px;
+  }
+
+  .note-card h3 {
+    padding-right: 136px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
