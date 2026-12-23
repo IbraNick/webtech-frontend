@@ -10,7 +10,7 @@ import {
   setFavorite,
   setNoteTags,
 } from './api/notes'
-import { fetchTags } from './api/tags'
+import { createTag, fetchTags } from './api/tags'
 
 const notes = ref<Note[]>([])
 const loading = ref(true)
@@ -175,6 +175,21 @@ async function handleToggleNoteTag(note: Note, tagId: number) {
     savingTagsIds.value = savingTagsIds.value.filter((id) => id !== note.id)
   }
 }
+async function handleCreateNoteTag(note: Note, name: string, color: string) {
+  tagError.value = ''
+  savingTagsIds.value.push(note.id)
+
+  try {
+    const tag = await createTag(name, color)
+    setTags([...tags.value, tag])
+    await handleToggleNoteTag(note, tag.id)
+  } catch {
+    tagError.value =
+      'Der Tag konnte nicht angelegt werden. Versuche es erneut.'
+  } finally {
+    savingTagsIds.value = savingTagsIds.value.filter((id) => id !== note.id)
+  }
+}
 </script>
 
 <template>
@@ -207,6 +222,7 @@ async function handleToggleNoteTag(note: Note, tagId: number) {
     <button
       type="button"
       class="tile tags-tile"
+      :class="{ active: showTagPanel || activeTag }"
       :aria-expanded="showTagPanel"
       @click="showTagPanel = !showTagPanel"
     >
@@ -254,6 +270,7 @@ async function handleToggleNoteTag(note: Note, tagId: number) {
     @delete-note="handleDeleteNote"
     @toggle-favorite="handleToggleFavorite"
     @toggle-tag="handleToggleNoteTag"
+    @create-tag="handleCreateNoteTag"
   />
   <p v-if="deleteError" role="alert">{{ deleteError }}</p>
   <p v-if="favoriteError" role="alert">{{ favoriteError }}</p>

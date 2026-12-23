@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TagPicker from './TagPicker.vue'
 import type { Note, Tag } from '../types'
 
 const props = defineProps<{
@@ -12,6 +13,7 @@ const emit = defineEmits<{
   'delete-note': [id: number]
   'toggle-favorite': [note: Note]
   'toggle-tag': [note: Note, tagId: number]
+  'create-tag': [note: Note, name: string, color: string]
 }>()
 
 function formatDate(isoDate: string): string {
@@ -20,10 +22,6 @@ function formatDate(isoDate: string): string {
     month: '2-digit',
     year: 'numeric',
   })
-}
-
-function hasTag(note: Note, tagId: number): boolean {
-  return note.tags.some((tag) => tag.id === tagId)
 }
 
 function preview(text: string): string {
@@ -42,40 +40,28 @@ function preview(text: string): string {
       <div class="note-card">
         <h3>{{ note.title }}</h3>
         <time :datetime="note.createdAt">{{ formatDate(note.createdAt) }}</time>
-        <p>{{ preview(note.transcript) }}</p>
-
-        <div v-if="note.tags.length > 0" class="tag-row note-tags">
-          <span
-            v-for="tag in note.tags"
-            :key="tag.id"
-            class="tag-chip"
-            :style="{ '--tag-color': tag.color }"
-          >
-            {{ tag.name }}
-          </span>
-        </div>
-
-        <details class="tag-picker">
-          <summary>Tags zuweisen</summary>
-          <p v-if="props.tags.length === 0">
-            Lege oben über die Kachel „Tags“ zuerst einen Tag an.
-          </p>
-          <div v-else class="tag-row">
-            <button
-              v-for="tag in props.tags"
+        <div class="note-body">
+          <p>{{ preview(note.transcript) }}</p>
+          <div v-if="note.tags.length > 0" class="tag-row note-tags">
+            <span
+              v-for="tag in note.tags"
               :key="tag.id"
-              type="button"
               class="tag-chip"
               :style="{ '--tag-color': tag.color }"
-              :data-assign-tag="tag.id"
-              :aria-pressed="hasTag(note, tag.id)"
-              :disabled="props.savingTagsIds.includes(note.id)"
-              @click="emit('toggle-tag', note, tag.id)"
             >
-              {{ hasTag(note, tag.id) ? '✓' : '+' }} {{ tag.name }}
-            </button>
+              {{ tag.name }}
+            </span>
           </div>
-        </details>
+        </div>
+
+        <TagPicker
+          :note-title="note.title"
+          :tags="props.tags"
+          :selected-ids="note.tags.map((tag) => tag.id)"
+          :saving="props.savingTagsIds.includes(note.id)"
+          @toggle="emit('toggle-tag', note, $event)"
+          @create="(name, color) => emit('create-tag', note, name, color)"
+        />
 
         <button
           type="button"
@@ -121,11 +107,13 @@ function preview(text: string): string {
   padding: 14px 16px;
   position: relative;
   background: var(--bg);
-  padding-right: 104px;
 }
 
 .note-card h3 {
   margin: 0;
+  /* Platz für Hashtag, Stern und Papierkorb */
+  padding-right: 132px;
+  overflow-wrap: anywhere;
   color: var(--text-h);
 }
 
@@ -134,27 +122,35 @@ function preview(text: string): string {
   color: var(--text);
 }
 
-.note-card p {
-  margin: 6px 0 0;
-}
 .note-row {
-  overflow: hidden;
   border-radius: 8px;
 }
 
-.note-tags,
-.tag-picker {
-  margin-top: 10px;
+/* Nur beim Löschen abschneiden, sonst wäre das Tag-Menü nicht ganz sichtbar */
+.note-row.deleting {
+  overflow: hidden;
 }
 
-.tag-picker summary {
-  width: fit-content;
-  font-size: 0.85em;
-  cursor: pointer;
+.note-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 6px;
 }
 
-.tag-picker .tag-row {
-  margin-top: 8px;
+.note-body p {
+  margin: 0;
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.note-tags {
+  justify-content: flex-end;
+  max-width: 100%;
+  margin-left: auto;
 }
 
 .favorite-button {

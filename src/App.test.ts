@@ -6,7 +6,7 @@ import {
   setFavorite,
   setNoteTags,
 } from './api/notes'
-import { fetchTags } from './api/tags'
+import { createTag, fetchTags } from './api/tags'
 
 jest.mock('./api/notes', () => ({
   createNote: jest.fn(),
@@ -27,6 +27,7 @@ const deleteNoteMock = jest.mocked(deleteNote)
 const fetchNotesMock = jest.mocked(fetchNotes)
 const setFavoriteMock = jest.mocked(setFavorite)
 const setNoteTagsMock = jest.mocked(setNoteTags)
+const createTagMock = jest.mocked(createTag)
 const fetchTagsMock = jest.mocked(fetchTags)
 
 const uni = { id: 10, name: 'Uni', color: '#2563eb' }
@@ -203,6 +204,7 @@ test('gibt einer Notiz einen weiteren Tag', async () => {
   })
   const wrapper = mount(App)
   await flushPromises()
+  await wrapper.get('.hashtag-button').trigger('click')
   const option = wrapper.get('.note-card [data-assign-tag="11"]')
   expect(option.attributes('aria-pressed')).toBe('false')
 
@@ -220,4 +222,42 @@ test('zeigt die Notizen auch dann, wenn die Tags nicht laden', async () => {
 
   expect(wrapper.text()).toContain('Erste Testnotiz')
   expect(wrapper.get('[role="alert"]').text()).toContain('Tags')
+})
+
+test('legt einen neuen Tag direkt an der Notiz an und weist ihn zu', async () => {
+  const privat = { id: 12, name: 'Privat', color: '#16a34a' }
+  createTagMock.mockResolvedValue(privat)
+  setNoteTagsMock.mockResolvedValue({
+    id: 1,
+    title: 'Erste Testnotiz',
+    transcript: 'Text 1',
+    createdAt: '2026-10-10T10:00:00Z',
+    favorite: false,
+    tags: [privat, uni],
+  })
+  const wrapper = mount(App)
+  await flushPromises()
+
+  await wrapper.get('.hashtag-button').trigger('click')
+  await wrapper.get('.picker-search').setValue('Privat')
+  await wrapper.get('.create-option').trigger('click')
+  await flushPromises()
+
+  expect(createTagMock).toHaveBeenCalledWith('Privat', expect.any(String))
+  expect(setNoteTagsMock).toHaveBeenCalledWith(1, [10, 12])
+  expect(wrapper.get('.note-tags').text()).toContain('Privat')
+  expect(wrapper.get('.tags-tile').text()).toContain('3')
+})
+
+test('hebt die Tags-Kachel hervor, solange nach einem Tag gefiltert wird', async () => {
+  const wrapper = mount(App)
+  await flushPromises()
+  const tile = wrapper.get('.tags-tile')
+  expect(tile.classes()).not.toContain('active')
+
+  await tile.trigger('click')
+  await wrapper.get('[data-filter-tag="10"]').trigger('click')
+  await tile.trigger('click')
+
+  expect(tile.classes()).toContain('active')
 })

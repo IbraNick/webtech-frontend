@@ -77,18 +77,15 @@ h1 {
   font-size: 1.4em;
 }
 
-.favorites-tile:hover,
-.favorites-tile[aria-pressed='true'] {
+.tile:hover,
+.favorites-tile[aria-pressed='true'],
+.tags-tile.active {
   border-color: #e0a800;
 }
 
-.favorites-tile[aria-pressed='true'] {
+.favorites-tile[aria-pressed='true'],
+.tags-tile.active {
   background: rgb(251 191 36 / 18%);
-}
-
-.tags-tile:hover,
-.tags-tile[aria-expanded='true'] {
-  border-color: var(--text);
 }
 
 .active-filter {
