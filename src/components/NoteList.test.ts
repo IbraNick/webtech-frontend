@@ -8,18 +8,21 @@ const testNotes: Note[] = [
     title: 'Erste Testnotiz',
     transcript: 'Kurzer Text.',
     createdAt: '2026-10-10T10:00:00Z',
+    favorite: false,
   },
   {
     id: 2,
     title: 'Zweite Testnotiz',
     transcript: 'Noch ein Text.',
     createdAt: '2026-10-11T11:00:00Z',
+    favorite: false,
   },
   {
     id: 3,
     title: 'Dritte Testnotiz',
     transcript: 'Und ein dritter Text.',
     createdAt: '2026-10-12T12:00:00Z',
+    favorite: false,
   },
 ]
 
@@ -60,6 +63,7 @@ test('truncates transcripts longer than 120 characters', () => {
     title: 'Lange Notiz',
     transcript: 'A'.repeat(150),
     createdAt: '2026-10-10T10:00:00Z',
+    favorite: false,
   }
 
   const wrapper = mount(NoteList, {

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref, watchEffect } from 'vue'
+import { computed, onMounted, ref, watchEffect } from 'vue'
 import NoteList from './components/NoteList.vue'
 import type { Note } from './types'
-import { createNote, deleteNote, fetchNotes } from './api/notes'
+import { createNote, deleteNote, fetchNotes, setFavorite } from './api/notes'
 
 const notes = ref<Note[]>([])
 const loading = ref(true)
@@ -11,6 +11,17 @@ const title = ref('')
 const transcript = ref('')
 const deletingIds = ref<number[]>([])
 const deleteError = ref('')
+const favoriteError = ref('')
+const showOnlyFavorites = ref(false)
+
+const favoriteCount = computed(
+  () => notes.value.filter((note) => note.favorite).length,
+)
+const visibleNotes = computed(() =>
+  showOnlyFavorites.value
+    ? notes.value.filter((note) => note.favorite)
+    : notes.value,
+)
 
 const savedTheme = localStorage.getItem('theme')
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -72,6 +83,19 @@ async function handleDeleteNote(id: number) {
   }
 }
 
+async function handleToggleFavorite(note: Note) {
+  favoriteError.value = ''
+
+  try {
+    const updated = await setFavorite(note.id, !note.favorite)
+    notes.value = notes.value.map((existing) =>
+      existing.id === updated.id ? updated : existing,
+    )
+  } catch {
+    favoriteError.value =
+      'Der Favorit konnte nicht gespeichert werden. Versuche es erneut.'
+  }
+}
 </script>
 
 <template>
@@ -91,13 +115,30 @@ async function handleDeleteNote(id: number) {
   <input v-model="transcript" placeholder="Transkript" />
   <button @click="handleCreateNote()">Hinzufügen</button>
 
+  <div class="tiles">
+    <button
+      type="button"
+      class="tile favorites-tile"
+      :aria-pressed="showOnlyFavorites"
+      @click="showOnlyFavorites = !showOnlyFavorites"
+    >
+      <span class="tile-title">★ Favoriten</span>
+      <span class="tile-count">{{ favoriteCount }}</span>
+    </button>
+  </div>
+
   <p v-if="loading">Loading notes...</p>
   <p v-else-if="error">{{ error }}</p>
+  <p v-else-if="showOnlyFavorites && favoriteCount === 0">
+    Noch keine Favoriten. Klicke bei einer Notiz auf den Stern.
+  </p>
   <NoteList
     v-else
-    :notes="notes"
+    :notes="visibleNotes"
     :deleting-ids="deletingIds"
     @delete-note="handleDeleteNote"
+    @toggle-favorite="handleToggleFavorite"
   />
   <p v-if="deleteError" role="alert">{{ deleteError }}</p>
+  <p v-if="favoriteError" role="alert">{{ favoriteError }}</p>
 </template>

@@ -42,3 +42,19 @@ export async function deleteNote(id: number): Promise<void> {
     throw new Error(`Löschen fehlgeschlagen (Status ${response.status}).`)
   }
 }
+
+export async function setFavorite(id: number, favorite: boolean): Promise<Note> {
+  const response = await fetch(`${API_URL}/api/notes/${id}/favorite`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ favorite }),
+  })
+
+  if (!response.ok) {
+    throw new Error(`Favorit speichern fehlgeschlagen (Status ${response.status}).`)
+  }
+
+  return response.json() as Promise<Note>
+}

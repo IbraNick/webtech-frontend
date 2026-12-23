@@ -50,3 +50,38 @@ h1 {
   font-weight: 500;
   margin: 0 0 8px;
 }
+
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 24px 0 0;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 160px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tile-count {
+  font-size: 1.4em;
+}
+
+.favorites-tile:hover,
+.favorites-tile[aria-pressed='true'] {
+  border-color: #e0a800;
+}
+
+.favorites-tile[aria-pressed='true'] {
+  background: rgb(251 191 36 / 18%);
+}

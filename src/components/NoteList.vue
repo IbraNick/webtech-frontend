@@ -8,6 +8,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'delete-note': [id: number]
+  'toggle-favorite': [note: Note]
 }>()
 
 function formatDate(isoDate: string): string {
@@ -25,11 +26,30 @@ function preview(text: string): string {
 
 <template>
   <TransitionGroup name="note" tag="ul" class="note-list">
-    <li v-for="note in props.notes" :key="note.id" class="note-row">
+    <li
+      v-for="note in props.notes"
+      :key="note.id"
+      class="note-row"
+      :class="{ deleting: props.deletingIds.includes(note.id) }"
+    >
       <div class="note-card">
         <h3>{{ note.title }}</h3>
         <time :datetime="note.createdAt">{{ formatDate(note.createdAt) }}</time>
         <p>{{ preview(note.transcript) }}</p>
+
+        <button
+          type="button"
+          class="favorite-button"
+          :aria-label="`Notiz „${note.title}“ als Favorit markieren`"
+          :aria-pressed="note.favorite"
+          @click="emit('toggle-favorite', note)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"
+            />
+          </svg>
+        </button>
 
         <button
           type="button"
@@ -61,7 +81,7 @@ function preview(text: string): string {
   padding: 14px 16px;
   position: relative;
   background: var(--bg);
-  padding-right: 60px;
+  padding-right: 104px;
 }
 
 .note-card h3 {
@@ -80,6 +100,41 @@ function preview(text: string): string {
 .note-row {
   overflow: hidden;
   border-radius: 8px;
+}
+
+.favorite-button {
+  position: absolute;
+  top: 8px;
+  right: 52px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.favorite-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  transition: fill 150ms ease;
+}
+
+.favorite-button:hover,
+.favorite-button:focus-visible,
+.favorite-button[aria-pressed='true'] {
+  color: #e0a800;
+}
+
+.favorite-button[aria-pressed='true'] svg {
+  fill: #fbbf24;
 }
 
 .delete-button {
@@ -141,26 +196,26 @@ function preview(text: string): string {
   border-radius: 2px 2px 0 0;
 }
 
-.note-leave-active {
+.deleting.note-leave-active {
   background: #b91c1c;
   transition: opacity 600ms ease;
 }
 
-.note-leave-active .note-card {
+.deleting.note-leave-active .note-card {
   transition: transform 600ms ease;
 }
 
-.note-leave-to {
+.deleting.note-leave-to {
   opacity: 0;
 }
 
-.note-leave-to .note-card {
+.deleting.note-leave-to .note-card {
   transform: translateX(100%);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .note-leave-active,
-  .note-leave-active .note-card {
+  .deleting.note-leave-active,
+  .deleting.note-leave-active .note-card {
     transition: none;
   }
 }

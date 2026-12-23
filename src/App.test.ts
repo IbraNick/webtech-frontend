@@ -1,15 +1,17 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import App from './App.vue'
-import { deleteNote, fetchNotes } from './api/notes'
+import { deleteNote, fetchNotes, setFavorite } from './api/notes'
 
 jest.mock('./api/notes', () => ({
   createNote: jest.fn(),
   deleteNote: jest.fn(),
   fetchNotes: jest.fn(),
+  setFavorite: jest.fn(),
 }))
 
 const deleteNoteMock = jest.mocked(deleteNote)
 const fetchNotesMock = jest.mocked(fetchNotes)
+const setFavoriteMock = jest.mocked(setFavorite)
 
 enableAutoUnmount(afterEach)
 
@@ -29,12 +31,14 @@ beforeEach(() => {
       title: 'Erste Testnotiz',
       transcript: 'Text 1',
       createdAt: '2026-10-10T10:00:00Z',
+      favorite: false,
     },
     {
       id: 2,
       title: 'Zweite Testnotiz',
       transcript: 'Text 2',
       createdAt: '2026-10-10T11:00:00Z',
+      favorite: true,
     },
   ])
 })
@@ -91,4 +95,63 @@ test('übernimmt beim Start den gespeicherten Darkmode', async () => {
   expect(wrapper.get('.theme-toggle').attributes('aria-label')).toBe(
     'Hellmodus aktivieren',
   )
+})
+
+test('markiert eine Notiz über den Stern als Favorit', async () => {
+  setFavoriteMock.mockResolvedValue({
+    id: 1,
+    title: 'Erste Testnotiz',
+    transcript: 'Text 1',
+    createdAt: '2026-10-10T10:00:00Z',
+    favorite: true,
+  })
+  const wrapper = mount(App)
+  await flushPromises()
+  const star = wrapper.get('.favorite-button')
+  expect(star.attributes('aria-pressed')).toBe('false')
+
+  await star.trigger('click')
+  await flushPromises()
+
+  expect(setFavoriteMock).toHaveBeenCalledWith(1, true)
+  expect(star.attributes('aria-pressed')).toBe('true')
+})
+
+test('lässt den Stern unverändert und zeigt einen Hinweis bei einem Fehler', async () => {
+  setFavoriteMock.mockRejectedValue(new Error('Serverfehler'))
+  const wrapper = mount(App)
+  await flushPromises()
+  const star = wrapper.get('.favorite-button')
+
+  await star.trigger('click')
+  await flushPromises()
+
+  expect(star.attributes('aria-pressed')).toBe('false')
+  expect(wrapper.get('[role="alert"]').text()).toContain(
+    'Favorit konnte nicht gespeichert werden',
+  )
+})
+
+test('zeigt über die Favoriten-Kachel nur Favoriten an', async () => {
+  const wrapper = mount(App)
+  await flushPromises()
+  const tile = wrapper.get('.favorites-tile')
+  expect(tile.text()).toContain('1')
+
+  await tile.trigger('click')
+  expect(wrapper.text()).not.toContain('Erste Testnotiz')
+  expect(wrapper.text()).toContain('Zweite Testnotiz')
+
+  await tile.trigger('click')
+  expect(wrapper.text()).toContain('Erste Testnotiz')
+})
+
+test('erklärt die leere Favoriten-Ansicht', async () => {
+  fetchNotesMock.mockResolvedValue([])
+  const wrapper = mount(App)
+  await flushPromises()
+
+  await wrapper.get('.favorites-tile').trigger('click')
+
+  expect(wrapper.text()).toContain('Noch keine Favoriten')
 })
