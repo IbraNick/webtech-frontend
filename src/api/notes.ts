@@ -1,6 +1,5 @@
 import type { Note } from '../types'
-
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
+import { API_URL } from './config'
 
 export async function fetchNotes(): Promise<Note[]> {
   const response = await fetch(`${API_URL}/api/notes`)
@@ -54,6 +53,22 @@ export async function setFavorite(id: number, favorite: boolean): Promise<Note> 
 
   if (!response.ok) {
     throw new Error(`Favorit speichern fehlgeschlagen (Status ${response.status}).`)
+  }
+
+  return response.json() as Promise<Note>
+}
+
+export async function setNoteTags(id: number, tagIds: number[]): Promise<Note> {
+  const response = await fetch(`${API_URL}/api/notes/${id}/tags`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ tagIds }),
+  })
+
+  if (!response.ok) {
+    throw new Error(`Tags speichern fehlgeschlagen (Status ${response.status}).`)
   }
 
   return response.json() as Promise<Note>

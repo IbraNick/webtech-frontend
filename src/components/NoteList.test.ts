@@ -9,6 +9,7 @@ const testNotes: Note[] = [
     transcript: 'Kurzer Text.',
     createdAt: '2026-10-10T10:00:00Z',
     favorite: false,
+    tags: [],
   },
   {
     id: 2,
@@ -16,6 +17,7 @@ const testNotes: Note[] = [
     transcript: 'Noch ein Text.',
     createdAt: '2026-10-11T11:00:00Z',
     favorite: false,
+    tags: [],
   },
   {
     id: 3,
@@ -23,12 +25,13 @@ const testNotes: Note[] = [
     transcript: 'Und ein dritter Text.',
     createdAt: '2026-10-12T12:00:00Z',
     favorite: false,
+    tags: [],
   },
 ]
 
 test('renders one card per note', () => {
   const wrapper = mount(NoteList, {
-    props: { notes: testNotes, deletingIds: [] },
+    props: { notes: testNotes, deletingIds: [], tags: [], savingTagsIds: [] },
   })
 
   expect(wrapper.findAll('.note-card')).toHaveLength(3)
@@ -36,7 +39,7 @@ test('renders one card per note', () => {
 
 test('every card shows title, date and text preview', () => {
   const wrapper = mount(NoteList, {
-    props: { notes: testNotes, deletingIds: [] },
+    props: { notes: testNotes, deletingIds: [], tags: [], savingTagsIds: [] },
   })
 
   expect(wrapper.text()).toContain('Erste Testnotiz')
@@ -51,7 +54,7 @@ test('every card shows title, date and text preview', () => {
 
 test('renders no cards when the list is empty', () => {
   const wrapper = mount(NoteList, {
-    props: { notes: [], deletingIds: [] },
+    props: { notes: [], deletingIds: [], tags: [], savingTagsIds: [] },
   })
 
   expect(wrapper.findAll('.note-card')).toHaveLength(0)
@@ -64,10 +67,11 @@ test('truncates transcripts longer than 120 characters', () => {
     transcript: 'A'.repeat(150),
     createdAt: '2026-10-10T10:00:00Z',
     favorite: false,
+    tags: [],
   }
 
   const wrapper = mount(NoteList, {
-    props: { notes: [longNote], deletingIds: [] },
+    props: { notes: [longNote], deletingIds: [], tags: [], savingTagsIds: [] },
   })
 
   expect(wrapper.get('.note-card p').text()).toBe('A'.repeat(120) + '…')

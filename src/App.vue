@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watchEffect } from 'vue'
 import NoteList from './components/NoteList.vue'
-import type { Note } from './types'
-import { createNote, deleteNote, fetchNotes, setFavorite } from './api/notes'
+import TagPanel from './components/TagPanel.vue'
+import type { Note, Tag } from './types'
+import {
+  createNote,
+  deleteNote,
+  fetchNotes,
+  setFavorite,
+  setNoteTags,
+} from './api/notes'
+import { fetchTags } from './api/tags'
 
 const notes = ref<Note[]>([])
 const loading = ref(true)
@@ -13,14 +21,25 @@ const deletingIds = ref<number[]>([])
 const deleteError = ref('')
 const favoriteError = ref('')
 const showOnlyFavorites = ref(false)
+const tags = ref<Tag[]>([])
+const showTagPanel = ref(false)
+const activeTagId = ref<number | null>(null)
+const savingTagsIds = ref<number[]>([])
+const tagError = ref('')
 
 const favoriteCount = computed(
   () => notes.value.filter((note) => note.favorite).length,
 )
+const activeTag = computed(() =>
+  tags.value.find((tag) => tag.id === activeTagId.value),
+)
 const visibleNotes = computed(() =>
-  showOnlyFavorites.value
-    ? notes.value.filter((note) => note.favorite)
-    : notes.value,
+  notes.value.filter(
+    (note) =>
+      (!showOnlyFavorites.value || note.favorite) &&
+      (activeTagId.value === null ||
+        note.tags.some((tag) => tag.id === activeTagId.value)),
+  ),
 )
 
 const savedTheme = localStorage.getItem('theme')
@@ -40,6 +59,8 @@ function toggleTheme() {
   theme.value = theme.value === 'light' ? 'dark' : 'light'
   localStorage.setItem('theme', theme.value)
 }
+
+onMounted(loadTags)
 
 onMounted(async () => {
   try {
@@ -96,6 +117,64 @@ async function handleToggleFavorite(note: Note) {
       'Der Favorit konnte nicht gespeichert werden. Versuche es erneut.'
   }
 }
+async function loadTags() {
+  try {
+    setTags(await fetchTags())
+  } catch {
+    tagError.value = 'Die Tags konnten nicht geladen werden.'
+  }
+}
+
+function setTags(newTags: Tag[]) {
+  tags.value = newTags.sort((a, b) => a.name.localeCompare(b.name, 'de'))
+}
+
+function toggleTagFilter(id: number) {
+  activeTagId.value = activeTagId.value === id ? null : id
+}
+
+function handleTagUpdated(updated: Tag) {
+  const replace = (tag: Tag) => (tag.id === updated.id ? updated : tag)
+  setTags(tags.value.map(replace))
+  notes.value = notes.value.map((note) => ({
+    ...note,
+    tags: note.tags.map(replace),
+  }))
+}
+
+function handleTagDeleted(id: number) {
+  const keep = (tag: Tag) => tag.id !== id
+  setTags(tags.value.filter(keep))
+  notes.value = notes.value.map((note) => ({
+    ...note,
+    tags: note.tags.filter(keep),
+  }))
+  if (activeTagId.value === id) {
+    activeTagId.value = null
+  }
+}
+
+async function handleToggleNoteTag(note: Note, tagId: number) {
+  const currentIds = note.tags.map((tag) => tag.id)
+  const newIds = currentIds.includes(tagId)
+    ? currentIds.filter((id) => id !== tagId)
+    : [...currentIds, tagId]
+
+  tagError.value = ''
+  savingTagsIds.value.push(note.id)
+
+  try {
+    const updated = await setNoteTags(note.id, newIds)
+    notes.value = notes.value.map((existing) =>
+      existing.id === updated.id ? updated : existing,
+    )
+  } catch {
+    tagError.value =
+      'Die Tags der Notiz konnten nicht gespeichert werden. Versuche es erneut.'
+  } finally {
+    savingTagsIds.value = savingTagsIds.value.filter((id) => id !== note.id)
+  }
+}
 </script>
 
 <template>
@@ -125,20 +204,58 @@ async function handleToggleFavorite(note: Note) {
       <span class="tile-title">★ Favoriten</span>
       <span class="tile-count">{{ favoriteCount }}</span>
     </button>
+    <button
+      type="button"
+      class="tile tags-tile"
+      :aria-expanded="showTagPanel"
+      @click="showTagPanel = !showTagPanel"
+    >
+      <span class="tile-title"># Tags</span>
+      <span class="tile-count">{{ tags.length }}</span>
+    </button>
   </div>
+
+  <TagPanel
+    v-if="showTagPanel"
+    :tags="tags"
+    :active-tag-id="activeTagId"
+    @filter="toggleTagFilter"
+    @created="setTags([...tags, $event])"
+    @updated="handleTagUpdated"
+    @deleted="handleTagDeleted"
+  />
+  <p v-if="activeTag" class="active-filter">
+    Gefiltert nach
+    <button
+      type="button"
+      class="tag-chip"
+      :style="{ '--tag-color': activeTag.color }"
+      :aria-label="`Filter „${activeTag.name}“ entfernen`"
+      @click="activeTagId = null"
+    >
+      {{ activeTag.name }} ✕
+    </button>
+  </p>
 
   <p v-if="loading">Loading notes...</p>
   <p v-else-if="error">{{ error }}</p>
   <p v-else-if="showOnlyFavorites && favoriteCount === 0">
     Noch keine Favoriten. Klicke bei einer Notiz auf den Stern.
   </p>
+  <p v-else-if="activeTag && visibleNotes.length === 0">
+    Keine passenden Notizen gefunden.
+  </p>
   <NoteList
     v-else
     :notes="visibleNotes"
     :deleting-ids="deletingIds"
+    :tags="tags"
+    :saving-tags-ids="savingTagsIds"
     @delete-note="handleDeleteNote"
     @toggle-favorite="handleToggleFavorite"
+    @toggle-tag="handleToggleNoteTag"
   />
   <p v-if="deleteError" role="alert">{{ deleteError }}</p>
   <p v-if="favoriteError" role="alert">{{ favoriteError }}</p>
+  <p v-if="tagError" role="alert">{{ tagError }}</p>
 </template>

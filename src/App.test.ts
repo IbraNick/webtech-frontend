@@ -1,17 +1,36 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import App from './App.vue'
-import { deleteNote, fetchNotes, setFavorite } from './api/notes'
+import {
+  deleteNote,
+  fetchNotes,
+  setFavorite,
+  setNoteTags,
+} from './api/notes'
+import { fetchTags } from './api/tags'
 
 jest.mock('./api/notes', () => ({
   createNote: jest.fn(),
   deleteNote: jest.fn(),
   fetchNotes: jest.fn(),
   setFavorite: jest.fn(),
+  setNoteTags: jest.fn(),
+}))
+
+jest.mock('./api/tags', () => ({
+  createTag: jest.fn(),
+  deleteTag: jest.fn(),
+  fetchTags: jest.fn(),
+  updateTag: jest.fn(),
 }))
 
 const deleteNoteMock = jest.mocked(deleteNote)
 const fetchNotesMock = jest.mocked(fetchNotes)
 const setFavoriteMock = jest.mocked(setFavorite)
+const setNoteTagsMock = jest.mocked(setNoteTags)
+const fetchTagsMock = jest.mocked(fetchTags)
+
+const uni = { id: 10, name: 'Uni', color: '#2563eb' }
+const arbeit = { id: 11, name: 'Arbeit', color: '#dc2626' }
 
 enableAutoUnmount(afterEach)
 
@@ -25,6 +44,7 @@ beforeEach(() => {
     value: jest.fn().mockReturnValue({ matches: false }),
   })
 
+  fetchTagsMock.mockResolvedValue([uni, arbeit])
   fetchNotesMock.mockResolvedValue([
     {
       id: 1,
@@ -32,6 +52,7 @@ beforeEach(() => {
       transcript: 'Text 1',
       createdAt: '2026-10-10T10:00:00Z',
       favorite: false,
+      tags: [uni],
     },
     {
       id: 2,
@@ -39,6 +60,7 @@ beforeEach(() => {
       transcript: 'Text 2',
       createdAt: '2026-10-10T11:00:00Z',
       favorite: true,
+      tags: [],
     },
   ])
 })
@@ -104,6 +126,7 @@ test('markiert eine Notiz über den Stern als Favorit', async () => {
     transcript: 'Text 1',
     createdAt: '2026-10-10T10:00:00Z',
     favorite: true,
+    tags: [uni],
   })
   const wrapper = mount(App)
   await flushPromises()
@@ -154,4 +177,47 @@ test('erklärt die leere Favoriten-Ansicht', async () => {
   await wrapper.get('.favorites-tile').trigger('click')
 
   expect(wrapper.text()).toContain('Noch keine Favoriten')
+})
+
+test('filtert die Notizen nach einem Tag', async () => {
+  const wrapper = mount(App)
+  await flushPromises()
+
+  await wrapper.get('.tags-tile').trigger('click')
+  await wrapper.get('[data-filter-tag="10"]').trigger('click')
+  expect(wrapper.text()).toContain('Erste Testnotiz')
+  expect(wrapper.text()).not.toContain('Zweite Testnotiz')
+
+  await wrapper.get('[data-filter-tag="10"]').trigger('click')
+  expect(wrapper.text()).toContain('Zweite Testnotiz')
+})
+
+test('gibt einer Notiz einen weiteren Tag', async () => {
+  setNoteTagsMock.mockResolvedValue({
+    id: 1,
+    title: 'Erste Testnotiz',
+    transcript: 'Text 1',
+    createdAt: '2026-10-10T10:00:00Z',
+    favorite: false,
+    tags: [arbeit, uni],
+  })
+  const wrapper = mount(App)
+  await flushPromises()
+  const option = wrapper.get('.note-card [data-assign-tag="11"]')
+  expect(option.attributes('aria-pressed')).toBe('false')
+
+  await option.trigger('click')
+  await flushPromises()
+
+  expect(setNoteTagsMock).toHaveBeenCalledWith(1, [10, 11])
+  expect(option.attributes('aria-pressed')).toBe('true')
+})
+
+test('zeigt die Notizen auch dann, wenn die Tags nicht laden', async () => {
+  fetchTagsMock.mockRejectedValue(new Error('Serverfehler'))
+  const wrapper = mount(App)
+  await flushPromises()
+
+  expect(wrapper.text()).toContain('Erste Testnotiz')
+  expect(wrapper.get('[role="alert"]').text()).toContain('Tags')
 })

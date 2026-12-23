@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import type { Note } from '../types'
+import type { Note, Tag } from '../types'
 
 const props = defineProps<{
   notes: Note[]
   deletingIds: number[]
+  tags: Tag[]
+  savingTagsIds: number[]
 }>()
 
 const emit = defineEmits<{
   'delete-note': [id: number]
   'toggle-favorite': [note: Note]
+  'toggle-tag': [note: Note, tagId: number]
 }>()
 
 function formatDate(isoDate: string): string {
@@ -17,6 +20,10 @@ function formatDate(isoDate: string): string {
     month: '2-digit',
     year: 'numeric',
   })
+}
+
+function hasTag(note: Note, tagId: number): boolean {
+  return note.tags.some((tag) => tag.id === tagId)
 }
 
 function preview(text: string): string {
@@ -36,6 +43,39 @@ function preview(text: string): string {
         <h3>{{ note.title }}</h3>
         <time :datetime="note.createdAt">{{ formatDate(note.createdAt) }}</time>
         <p>{{ preview(note.transcript) }}</p>
+
+        <div v-if="note.tags.length > 0" class="tag-row note-tags">
+          <span
+            v-for="tag in note.tags"
+            :key="tag.id"
+            class="tag-chip"
+            :style="{ '--tag-color': tag.color }"
+          >
+            {{ tag.name }}
+          </span>
+        </div>
+
+        <details class="tag-picker">
+          <summary>Tags zuweisen</summary>
+          <p v-if="props.tags.length === 0">
+            Lege oben über die Kachel „Tags“ zuerst einen Tag an.
+          </p>
+          <div v-else class="tag-row">
+            <button
+              v-for="tag in props.tags"
+              :key="tag.id"
+              type="button"
+              class="tag-chip"
+              :style="{ '--tag-color': tag.color }"
+              :data-assign-tag="tag.id"
+              :aria-pressed="hasTag(note, tag.id)"
+              :disabled="props.savingTagsIds.includes(note.id)"
+              @click="emit('toggle-tag', note, tag.id)"
+            >
+              {{ hasTag(note, tag.id) ? '✓' : '+' }} {{ tag.name }}
+            </button>
+          </div>
+        </details>
 
         <button
           type="button"
@@ -100,6 +140,21 @@ function preview(text: string): string {
 .note-row {
   overflow: hidden;
   border-radius: 8px;
+}
+
+.note-tags,
+.tag-picker {
+  margin-top: 10px;
+}
+
+.tag-picker summary {
+  width: fit-content;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.tag-picker .tag-row {
+  margin-top: 8px;
 }
 
 .favorite-button {
