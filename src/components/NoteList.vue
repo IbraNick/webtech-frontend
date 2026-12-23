@@ -143,11 +143,11 @@ function preview(text: string): string {
 
 .note-leave-active {
   background: #b91c1c;
-  transition: opacity 240ms ease;
+  transition: opacity 600ms ease;
 }
 
 .note-leave-active .note-card {
-  transition: transform 240ms ease;
+  transition: transform 600ms ease;
 }
 
 .note-leave-to {
