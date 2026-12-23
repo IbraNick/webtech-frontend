@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import TagPicker from './TagPicker.vue'
+import { highlight, previewText } from '../search'
 import type { Note, Tag } from '../types'
 
 const props = defineProps<{
@@ -7,6 +8,7 @@ const props = defineProps<{
   deletingIds: number[]
   tags: Tag[]
   savingTagsIds: number[]
+  searchQuery: string
 }>()
 
 const emit = defineEmits<{
@@ -23,10 +25,6 @@ function formatDate(isoDate: string): string {
     year: 'numeric',
   })
 }
-
-function preview(text: string): string {
-  return text.length > 120 ? text.slice(0, 120) + '…' : text
-}
 </script>
 
 <template>
@@ -38,10 +36,29 @@ function preview(text: string): string {
       :class="{ deleting: props.deletingIds.includes(note.id) }"
     >
       <div class="note-card">
-        <h3>{{ note.title }}</h3>
+        <h3>
+          <template
+            v-for="(part, index) in highlight(note.title, props.searchQuery)"
+            :key="index"
+          >
+            <mark v-if="part.match">{{ part.text }}</mark>
+            <template v-else>{{ part.text }}</template>
+          </template>
+        </h3>
         <time :datetime="note.createdAt">{{ formatDate(note.createdAt) }}</time>
         <div class="note-body">
-          <p>{{ preview(note.transcript) }}</p>
+          <p>
+            <template
+              v-for="(part, index) in highlight(
+                previewText(note.transcript, props.searchQuery),
+                props.searchQuery,
+              )"
+              :key="index"
+            >
+              <mark v-if="part.match">{{ part.text }}</mark>
+              <template v-else>{{ part.text }}</template>
+            </template>
+          </p>
           <div v-if="note.tags.length > 0" class="tag-row note-tags">
             <span
               v-for="tag in note.tags"
@@ -145,6 +162,12 @@ function preview(text: string): string {
   flex: 1 1 260px;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.note-card mark {
+  border-radius: 3px;
+  background: rgb(251 191 36 / 45%);
+  color: inherit;
 }
 
 .note-tags {

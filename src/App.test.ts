@@ -261,3 +261,31 @@ test('hebt die Tags-Kachel hervor, solange nach einem Tag gefiltert wird', async
 
   expect(tile.classes()).toContain('active')
 })
+
+test('durchsucht Überschrift und Text der Notizen', async () => {
+  const wrapper = mount(App)
+  await flushPromises()
+  const search = wrapper.get('.note-search')
+
+  await search.setValue('zweite')
+  expect(wrapper.findAll('.note-card')).toHaveLength(1)
+  expect(wrapper.get('mark').text()).toBe('Zweite')
+
+  await search.setValue('text 1')
+  expect(wrapper.findAll('.note-card')).toHaveLength(1)
+  expect(wrapper.text()).toContain('Erste Testnotiz')
+
+  await search.setValue('')
+  expect(wrapper.findAll('.note-card')).toHaveLength(2)
+})
+
+test('verbindet die Suche mit dem Favoriten-Filter und meldet leere Ergebnisse', async () => {
+  const wrapper = mount(App)
+  await flushPromises()
+
+  await wrapper.get('.favorites-tile').trigger('click')
+  await wrapper.get('.note-search').setValue('erste')
+
+  expect(wrapper.findAll('.note-card')).toHaveLength(0)
+  expect(wrapper.text()).toContain('Keine passenden Notizen gefunden')
+})

@@ -11,6 +11,7 @@ import {
   setNoteTags,
 } from './api/notes'
 import { createTag, fetchTags } from './api/tags'
+import { matchesSearch } from './search'
 
 const notes = ref<Note[]>([])
 const loading = ref(true)
@@ -21,6 +22,7 @@ const deletingIds = ref<number[]>([])
 const deleteError = ref('')
 const favoriteError = ref('')
 const showOnlyFavorites = ref(false)
+const searchQuery = ref('')
 const tags = ref<Tag[]>([])
 const showTagPanel = ref(false)
 const activeTagId = ref<number | null>(null)
@@ -38,7 +40,8 @@ const visibleNotes = computed(() =>
     (note) =>
       (!showOnlyFavorites.value || note.favorite) &&
       (activeTagId.value === null ||
-        note.tags.some((tag) => tag.id === activeTagId.value)),
+        note.tags.some((tag) => tag.id === activeTagId.value)) &&
+      matchesSearch(note, searchQuery.value),
   ),
 )
 
@@ -240,6 +243,13 @@ async function handleCreateNoteTag(note: Note, name: string, color: string) {
     @updated="handleTagUpdated"
     @deleted="handleTagDeleted"
   />
+  <input
+    v-model="searchQuery"
+    type="search"
+    class="note-search"
+    placeholder="Notizen durchsuchen"
+    aria-label="Notizen in Überschrift und Text durchsuchen"
+  />
   <p v-if="activeTag" class="active-filter">
     Gefiltert nach
     <button
@@ -258,7 +268,7 @@ async function handleCreateNoteTag(note: Note, name: string, color: string) {
   <p v-else-if="showOnlyFavorites && favoriteCount === 0">
     Noch keine Favoriten. Klicke bei einer Notiz auf den Stern.
   </p>
-  <p v-else-if="activeTag && visibleNotes.length === 0">
+  <p v-else-if="notes.length > 0 && visibleNotes.length === 0">
     Keine passenden Notizen gefunden.
   </p>
   <NoteList
@@ -267,6 +277,7 @@ async function handleCreateNoteTag(note: Note, name: string, color: string) {
     :deleting-ids="deletingIds"
     :tags="tags"
     :saving-tags-ids="savingTagsIds"
+    :search-query="searchQuery"
     @delete-note="handleDeleteNote"
     @toggle-favorite="handleToggleFavorite"
     @toggle-tag="handleToggleNoteTag"
